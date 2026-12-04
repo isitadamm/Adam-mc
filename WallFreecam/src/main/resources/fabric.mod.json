@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "wallfreecam",
+  "version": "${version}",
+  "name": "Wall Freecam",
+  "description": "A client-side free camera that can fly through blocks while leaving the player in place.",
+  "authors": ["Adam"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.adam.wallfreecam.WallFreecam"] },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
