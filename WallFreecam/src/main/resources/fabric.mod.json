@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "wallfreecam",
+  "id": "nexusesp",
   "version": "${version}",
-  "name": "Wall Freecam",
-  "description": "A client-side free camera that can fly through blocks while leaving the player in place.",
+  "name": "Nexus ESP",
+  "description": "A configurable client-side entity ESP with tracers, range control and a custom entity selector.",
   "authors": ["Adam"],
   "environment": "client",
   "entrypoints": { "client": ["com.adam.wallfreecam.WallFreecam"] },
