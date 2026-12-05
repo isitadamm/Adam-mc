@@ -58,7 +58,7 @@ public final class WallFreecam implements ClientModInitializer {
         VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
         var matrices = context.matrices();
         var entry = matrices.peek();
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
+        Vec3d cameraPos = client.gameRenderer.getCamera().getCameraPos();
 
         for (Entity entity : client.world.getEntities()) {
             if (entity == client.player || !selectedTypes.contains(Registries.ENTITY_TYPE.getId(entity.getType()).toString())) continue;
@@ -173,7 +173,10 @@ public final class WallFreecam implements ClientModInitializer {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(Click click, boolean doubled) {
+            double mouseX = click.x();
+            double mouseY = click.y();
+            int button = click.button();
             if (button != 0) return super.mouseClicked(click, doubled);
             int x = (width - PANEL_W) / 2, y = (height - PANEL_H) / 2;
             int top = y + 68;
@@ -194,7 +197,7 @@ public final class WallFreecam implements ClientModInitializer {
                 }
                 return true;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(click, doubled);
         }
 
         @Override
