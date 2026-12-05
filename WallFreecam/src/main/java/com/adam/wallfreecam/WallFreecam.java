@@ -3,14 +3,15 @@ package com.adam.wallfreecam;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.Registries;
@@ -49,37 +50,59 @@ public final class WallFreecam implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> renderEsp(context));
     }
 
-    private static void renderEsp(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext context) {
+    private static void renderEsp(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!espEnabled || client.world == null || client.player == null || selectedTypes.isEmpty()) return;
-        VertexConsumer lines = context.consumers().getBuffer(RenderLayer.getLines());
-        var matrices = context.matrixStack();
-        if (matrices == null) return;
-        Vec3d cameraPos = context.camera().getPos();
-        matrices.push();
-        matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
+        if (context.consumers() == null || context.matrices() == null) return;
+
+        VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
+        var matrices = context.matrices();
         var entry = matrices.peek();
+        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
 
         for (Entity entity : client.world.getEntities()) {
             if (entity == client.player || !selectedTypes.contains(Registries.ENTITY_TYPE.getId(entity.getType()).toString())) continue;
-            double distance = client.player.squaredDistanceTo(entity);
-            if (distance > maxRange * maxRange) continue;
+            if (client.player.squaredDistanceTo(entity) > maxRange * maxRange) continue;
 
-            Box box = entity.getBoundingBox().expand(0.04);
+            Box worldBox = entity.getBoundingBox().expand(0.04);
+            Box box = worldBox.offset(-cameraPos.x, -cameraPos.y, -cameraPos.z);
             float red = entity instanceof PlayerEntity ? 1.0f : 0.25f;
             float green = entity instanceof PlayerEntity ? 0.22f : 0.95f;
             float blue = entity instanceof PlayerEntity ? 0.72f : 1.0f;
 
-            WorldRenderer.drawBox(matrices, lines, box, red, green, blue, 0.95f);
+            drawBox(lines, entry, box, red, green, blue, 0.95f);
 
             if (tracersEnabled) {
                 Vec3d target = entity.getBoundingBox().getCenter().subtract(cameraPos);
-                lines.vertex(entry, 0.0f, 0.0f, 0.0f).color(red, green, blue, 0.9f).normal(entry, 0, 1, 0);
-                lines.vertex(entry, (float) target.x, (float) target.y, (float) target.z)
-                        .color(red, green, blue, 0.9f).normal(entry, 0, 1, 0);
+                drawLine(lines, entry, 0, 0, 0, (float) target.x, (float) target.y, (float) target.z,
+                        red, green, blue, 0.9f);
             }
         }
-        matrices.pop();
+    }
+
+    private static void drawBox(VertexConsumer consumer, net.minecraft.client.util.math.MatrixStack.Entry entry,
+                                Box box, float r, float g, float b, float a) {
+        double x1 = box.minX, y1 = box.minY, z1 = box.minZ;
+        double x2 = box.maxX, y2 = box.maxY, z2 = box.maxZ;
+        drawLine(consumer, entry, (float)x1,(float)y1,(float)z1,(float)x2,(float)y1,(float)z1,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y1,(float)z1,(float)x1,(float)y1,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x2,(float)y1,(float)z1,(float)x2,(float)y1,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y1,(float)z2,(float)x2,(float)y1,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y2,(float)z1,(float)x2,(float)y2,(float)z1,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y2,(float)z1,(float)x1,(float)y2,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x2,(float)y2,(float)z1,(float)x2,(float)y2,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y2,(float)z2,(float)x2,(float)y2,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y1,(float)z1,(float)x1,(float)y2,(float)z1,r,g,b,a);
+        drawLine(consumer, entry, (float)x2,(float)y1,(float)z1,(float)x2,(float)y2,(float)z1,r,g,b,a);
+        drawLine(consumer, entry, (float)x1,(float)y1,(float)z2,(float)x1,(float)y2,(float)z2,r,g,b,a);
+        drawLine(consumer, entry, (float)x2,(float)y1,(float)z2,(float)x2,(float)y2,(float)z2,r,g,b,a);
+    }
+
+    private static void drawLine(VertexConsumer consumer, net.minecraft.client.util.math.MatrixStack.Entry entry,
+                                 float x1, float y1, float z1, float x2, float y2, float z2,
+                                 float r, float g, float b, float a) {
+        consumer.vertex(entry, x1, y1, z1).color(r, g, b, a).normal(entry, 0, 1, 0);
+        consumer.vertex(entry, x2, y2, z2).color(r, g, b, a).normal(entry, 0, 1, 0);
     }
 
     private static final class EspScreen extends Screen {
@@ -151,7 +174,7 @@ public final class WallFreecam implements ClientModInitializer {
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+            if (button != 0) return super.mouseClicked(click, doubled);
             int x = (width - PANEL_W) / 2, y = (height - PANEL_H) / 2;
             int top = y + 68;
             if (inside(mouseX, mouseY, x + 18, top, 194, 62)) { espEnabled = !espEnabled; return true; }
